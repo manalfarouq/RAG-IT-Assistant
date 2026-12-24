@@ -1,51 +1,14 @@
-"""Vector store initialization script"""
-from app.services.vector_store import VectorStore
-from app.scripts.questions import questions_data
+"""Index the handbook: python -m app.scripts.init_vector_store"""
 from app.services.document_loader import load_and_split_pdf
-from langchain_core.documents import Document
+from app.services.vector_store import VectorStore
 
 
-def main():
-    """Initialize vector store with questions and PDF chunks"""
-    print("Initializing vector store...")
-
-    vector_store = VectorStore()
-    documents_to_index = []
-
-    # Add predefined questions
-    print(f"Adding {len(questions_data)} questions...")
-    for q in questions_data:
-        documents_to_index.append(Document(
-            page_content=q["question"],
-            metadata={"category": q["category"], "source": "predefined"}
-        ))
-
-    # Add PDF chunks
-    print("Loading PDF...")
-    try:
-        pdf_chunks = load_and_split_pdf()
-        documents_to_index.extend(pdf_chunks)
-        print(f"Added {len(pdf_chunks)} PDF chunks")
-    except FileNotFoundError as e:
-        print(f"Warning: {e}")
-        print("Indexing questions only")
-
-    if not documents_to_index:
-        print("Error: No documents to index")
-        return
-
-    # Index documents
-    print(f"Indexing {len(documents_to_index)} documents...")
-    vector_store.replace_documents(documents_to_index)
-
-    print(f"Successfully indexed {len(documents_to_index)} documents")
-    
-    # Quick test
-    print("\nRunning search test...")
-    test_results = vector_store.search("network troubleshooting", n_results=2)
-    for i, r in enumerate(test_results, 1):
-        print(f"  {i}. [Distance: {r['distance']:.3f}] {r['document'][:80]}...")
+def main() -> int:
+    """Return the number of indexed chunks. Raises FileNotFoundError without the PDF."""
+    chunks = load_and_split_pdf()
+    VectorStore().replace_documents(chunks)
+    return len(chunks)
 
 
 if __name__ == "__main__":
-    main()
+    print(f"Indexed {main()} chunks")

@@ -1,0 +1,22 @@
+# API and authentication
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pyjwt>=2.10
+bcrypt==4.0.1
+pydantic[email]==2.14.4
+pydantic-settings==2.16.4
+
+# Database (SQLAlchemy 2.1 needs psycopg 3 for postgresql:// URLs)
+sqlalchemy==2.0.59
+psycopg2-binary==2.9.13
+
+# RAG
+chromadb==1.5.9
+sentence-transformers==6.3.0
+torch==2.16.0
+langchain-text-splitters==1.2.0
+pypdf==7.4.2
+numpy==2.4.6
+
+# LLM
+google-genai>=1.67

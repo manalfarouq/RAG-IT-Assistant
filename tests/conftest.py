@@ -21,7 +21,7 @@ from app.core.config import settings  # noqa: E402
 from app.db import database  # noqa: E402
 from app.rag import pipeline  # noqa: E402
 from app.routes import query_router  # noqa: E402
-from app.services import clustering, vector_store  # noqa: E402
+from app.services import classifier, vector_store  # noqa: E402
 
 PASSWORD = "SecurePass123!"
 
@@ -40,11 +40,46 @@ def offline(monkeypatch, tmp_path):
     """Real ChromaDB in a temporary folder, fake embeddings."""
     monkeypatch.setattr(settings, "CHROMA_PERSIST_DIR", str(tmp_path / "chroma"))
     monkeypatch.setattr(settings, "PDF_PATH", str(tmp_path / "absent.pdf"))
-    for module in (vector_store, clustering):
+    for module in (vector_store, classifier):
         monkeypatch.setattr(module, "embed_text", fake_embedding)
         monkeypatch.setattr(
             module, "embed_texts", lambda texts: [fake_embedding(t) for t in texts]
         )
+
+
+def _pdf(*pages: str) -> bytes:
+    """Smallest PDF with one line of text per page."""
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for i, text in enumerate(pages):
+        stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET"
+        objects.append(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>"
+        )
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+    body, offsets = "%PDF-1.4\n", []
+    for number, content in enumerate(objects, 1):
+        offsets.append(len(body))
+        body += f"{number} 0 obj\n{content}\nendobj\n"
+    entries = "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
+    size = len(objects) + 1
+    return (
+        f"{body}xref\n0 {size}\n0000000000 65535 f \n{entries}"
+        f"trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{len(body)}\n%%EOF"
+    ).encode()
+
+
+@pytest.fixture
+def handbook(monkeypatch, tmp_path):
+    """A two-page handbook."""
+    path = tmp_path / "handbook.pdf"
+    path.write_bytes(_pdf("Reset a user password", "Map a network drive"))
+    monkeypatch.setattr(settings, "PDF_PATH", str(path))
 
 
 @pytest.fixture

@@ -1,79 +1,52 @@
-"""
-Vector store avec ChromaDB
-"""
-from pathlib import Path
+"""Vector store on ChromaDB"""
 import logging
+from pathlib import Path
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
 
 from ..core.config import settings
-from ..services.embeddings import embed_text, embed_texts
+from .document_loader import Chunk
+from .embeddings import embed_text, embed_texts
 
 logger = logging.getLogger(__name__)
 
 
 class VectorStore:
     def __init__(self):
-        self.persist_dir = Path(settings.CHROMA_PERSIST_DIR)
-        self.persist_dir.mkdir(parents=True, exist_ok=True)
-
-        self.client = chromadb.PersistentClient(
-            path=str(self.persist_dir),
-            settings=ChromaSettings(anonymized_telemetry=False)
+        path = Path(settings.CHROMA_PERSIST_DIR)
+        path.mkdir(parents=True, exist_ok=True)
+        client = chromadb.PersistentClient(
+            path=str(path), settings=ChromaSettings(anonymized_telemetry=False)
         )
+        self.collection = client.get_or_create_collection(name="it_support_docs")
+        logger.info("Collection loaded with %s documents", self.collection.count())
 
-        self.collection = self.client.get_or_create_collection(
-            name="it_support_docs"
-        )
-        
-        logger.info(f"📊 Collection chargée avec {self.collection.count()} documents")
-
-    def replace_documents(self, documents):
+    def replace_documents(self, chunks: list[Chunk]) -> None:
         """
-        Indexe les documents et retire ceux d'une indexation précédente.
+        Index the chunks and remove those of a previous run.
 
-        Les identifiants dépendent de la position : relancer l'indexation met
-        la collection à jour au lieu d'ajouter des doublons.
+        Ids depend on the position: indexing again updates the collection
+        instead of adding duplicates.
         """
-        ids = [f"doc_{i}" for i in range(len(documents))]
-        texts = [doc.page_content for doc in documents]
-
+        ids = [f"doc_{i}" for i in range(len(chunks))]
+        texts = [chunk.text for chunk in chunks]
         self.collection.upsert(
             ids=ids,
             embeddings=embed_texts(texts),
             documents=texts,
-            metadatas=[doc.metadata for doc in documents]
+            metadatas=[chunk.metadata for chunk in chunks],
         )
-
         stale_ids = sorted(set(self.collection.get(include=[])["ids"]) - set(ids))
         if stale_ids:
             self.collection.delete(ids=stale_ids)
+        logger.info("Collection holds %s documents", self.collection.count())
 
-        logger.info(f"✅ Collection : {self.collection.count()} documents")
-
-    def search(self, query, n_results=3):
-        logger.info(f"🔍 Searching for: {query}")
-        logger.info(f"📊 Collection size: {self.collection.count()}")
-        
-        query_embedding = embed_text(query)
-
-        results = self.collection.query(
-            query_embeddings=[query_embedding],
-            n_results=n_results
-        )
-
-        logger.info(f"📦 Found {len(results['ids'][0])} results")
-        
-        if results['ids'][0]:
-            logger.info(f"📏 Best distance: {results['distances'][0][0]:.3f}")
-
+    def search(self, query: str, n_results: int) -> list[dict]:
+        """Closest chunks first."""
+        found = self.collection.query(query_embeddings=[embed_text(query)], n_results=n_results)
+        columns = (found["documents"][0], found["metadatas"][0], found["distances"][0])
         return [
-            {
-                "id": results["ids"][0][i],
-                "document": results["documents"][0][i],
-                "metadata": results["metadatas"][0][i],
-                "distance": results["distances"][0][i],
-            }
-            for i in range(len(results["ids"][0]))
+            {"document": document, "metadata": metadata or {}, "distance": distance}
+            for document, metadata, distance in zip(*columns, strict=True)
         ]

@@ -1,3 +1,5 @@
-# Erreurs réelles seulement : le style sera traité dans la revue de code.
+line-length = 110
+
 [lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+ignore = ["B008"]  # Depends() as a default value is how FastAPI works

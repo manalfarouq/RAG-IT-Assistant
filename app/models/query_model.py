@@ -1,5 +1,5 @@
 """Query database model"""
-from sqlalchemy import Column, Integer, Float, Text, DateTime, ForeignKey, String
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
