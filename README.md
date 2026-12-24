@@ -1,49 +1,37 @@
 # RAG IT Assistant
 
-> Intelligent IT support assistant powered by Retrieval-Augmented Generation (RAG), based on "The IT Support Handbook" by Mike Halsey.
+[![CI](https://github.com/manalfarouq/RAG-IT-Assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/manalfarouq/RAG-IT-Assistant/actions/workflows/ci.yml)
+
+> Answers IT support questions with passages and page numbers from "The IT Support Handbook" by Mike Halsey.
 
 ## Overview
 
-This system combines vector search, machine learning clustering, and large language models to provide accurate, contextual answers to IT support questions. It indexes both predefined questions and PDF content for comprehensive coverage.
+Ask an IT support question. The API searches the handbook, sends the closest passages to Gemini, and returns an answer that cites its pages.
 
 ### Key Features
 
-- **RAG Pipeline**: Semantic search + LLM generation for accurate answers
-- **117 Predefined Questions**: Covering all handbook chapters
-- **About 1,290 PDF Chunks**: Full book content indexed
-- **Automatic Clustering**: Questions categorized with K-Means, from 18 manually assigned categories
-- **REST API**: FastAPI with authentication
-- **Persistent Storage**: PostgreSQL + ChromaDB
+- **Search measured**: the right chapter is in the first 5 passages for 97 % of 117 test questions, measured with the MiniLM embeddings ([method and limits](docs/evaluation.md))
+- **Answers with page numbers**, and the passages themselves when Gemini is unavailable
+- **18 question categories**, found by comparing embeddings
+- **REST API** with accounts, JWT tokens and admin-only routes
+- **History** of questions and answers in PostgreSQL
 
 ---
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    U[Client] -->|question and token| A[FastAPI]
+    A --> C[Category<br/>closest reference questions]
+    A --> S[(ChromaDB<br/>1,288 passages)]
+    S -->|10 closest passages| G[Gemini 2.5 Flash]
+    G -->|answer with pages| A
+    A <--> P[(PostgreSQL<br/>accounts and history)]
+    PDF[Handbook PDF] -->|indexing command| S
 ```
-┌─────────────┐
-│   Client    │
-└──────┬──────┘
-       │
-       ▼
-┌─────────────────────────────────────┐
-│         FastAPI Routes              │
-│  /auth/register, /auth/login        │
-│  /query (RAG endpoint)              │
-└──────────┬──────────────────────────┘
-           │
-           ▼
-    ┌──────────────┐
-    │ RAG Pipeline │
-    └──────┬───────┘
-           │
-     ┌─────┴─────┬──────────┬─────────┐
-     ▼           ▼          ▼         ▼
-┌──────────┐ ┌────────┐ ┌─────┐ ┌─────────┐
-│ Vector   │ │Cluster │ │ LLM │ │Database │
-│  Store   │ │Service │ │     │ │         │
-│(ChromaDB)│ │(KMeans)│ │Gemini│PostgreSQL│
-└──────────┘ └────────┘ └─────┘ └─────────┘
-```
+
+Main decisions are explained in [docs/adr](docs/adr).
 
 ### Component Responsibilities
 
@@ -51,7 +39,7 @@ This system combines vector search, machine learning clustering, and large langu
 |-----------|---------|------------|
 | **RAG Pipeline** | Orchestrates retrieval and generation | Custom Python |
 | **Vector Store** | Semantic search on documents | ChromaDB + BGE embeddings |
-| **Clustering** | Auto-categorizes questions | scikit-learn K-Means |
+| **Classifier** | Gives each question a category | BGE embeddings |
 | **LLM** | Generates contextual answers | Google Gemini 2.5 Flash |
 | **Database** | Stores users and query history | PostgreSQL |
 | **API** | HTTP interface | FastAPI |
@@ -64,7 +52,7 @@ This system combines vector search, machine learning clustering, and large langu
 
 - Docker & Docker Compose
 - Python 3.11+ (for local development)
-- Google Gemini API key ([get one here](https://makersuite.google.com/app/apikey))
+- Google Gemini API key ([get one here](https://aistudio.google.com/apikey))
 
 ### Quick Start
 
@@ -75,34 +63,24 @@ cd RAG-IT-Assistant
 
 # 2. Configure environment
 cp .env.example .env
-# Edit .env and add your GEMINI_API_KEY
+# Edit .env: SECRET_KEY, GEMINI_API_KEY and the database password
+
+# Put your copy of the handbook in data/raw/data.pdf (it is not in this repository)
 
 # 3. Start services
-docker-compose up -d
+docker compose up -d
 
 # 4. Wait for services to be ready (check logs)
-docker-compose logs -f app
+docker compose logs -f app
 
 # 5. Initialize vector store
-docker-compose exec app python -m app.scripts.init_vector_store
-docker-compose restart app
+docker compose exec app python -m app.scripts.init_vector_store
 
 # 6. Access API documentation
 # Open http://localhost:8000/docs
 ```
 
-### Initialization Output
-
-Expected output from step 5:
-
-```
-Initializing vector store...
-Adding 117 questions...
-Loading PDF...
-Added 1289 PDF chunks
-Indexing 1406 documents...
-Successfully indexed 1406 documents
-```
+The last command of step 5 prints `Indexed 1288 chunks`.
 
 ---
 
@@ -157,7 +135,7 @@ Response:
   "question": "What Windows tool records user actions with annotated screenshots?",
   "answer": "The Windows tool that records user actions with annotated screenshots is the **Problem Steps Recorder** (pages 186, 188).",
   "cluster": "User Assistance",
-  "latency_ms": "2.80s",
+  "latency_ms": 2801.4,
   "created_at": "09/02/2026 00:32:44"
 }
 ```
@@ -192,9 +170,10 @@ RAG-IT-Assistant/
 │   │   └── query_schema.py
 │   ├── scripts/
 │   │   ├── init_vector_store.py  # Indexing script
+│   │   ├── evaluate_retrieval.py # Retrieval score
 │   │   └── questions.py          # 117 predefined questions
 │   ├── services/             # Core services
-│   │   ├── clustering.py     # K-Means categorization
+│   │   ├── classifier.py     # Question categories
 │   │   ├── document_loader.py    # PDF processing
 │   │   ├── embeddings.py     # Text → vectors
 │   │   ├── llm.py            # Gemini integration
@@ -205,10 +184,12 @@ RAG-IT-Assistant/
 │   │   └── data.pdf          # Source handbook
 │   └── vector_db/
 │       └── chroma/           # Persistent embeddings
-├── tests/                    # API, indexing and clustering tests
+├── docs/                     # Evaluation and decisions
+├── tests/
 ├── docker-compose.yml
 ├── Dockerfile
-├── requirements.txt
+├── requirements.in           # Direct dependencies
+├── requirements.txt          # All pinned versions, generated
 ├── requirements-dev.txt
 ├── .env
 └── README.md
@@ -222,11 +203,10 @@ RAG-IT-Assistant/
 
 1. **User asks question** → API receives request
 2. **Question encoding** → Converted to vector embedding (BGE model)
-3. **Semantic search** → ChromaDB finds 30 most similar documents
-4. **Distance filtering** → Keeps only results with distance < 1.2
-5. **Context building** → Combines top documents with page numbers
-6. **LLM generation** → Gemini generates answer from context
-7. **Response storage** → Saved to PostgreSQL with metadata
+3. **Semantic search** → ChromaDB finds the 10 closest passages
+4. **Context building** → Joins them with their page numbers
+5. **LLM generation** → Gemini generates an answer from this context
+6. **Response storage** → Saved to PostgreSQL with metadata
 
 ### Key Design Decisions
 
@@ -234,27 +214,22 @@ RAG-IT-Assistant/
 
 - **BAAI/bge-small-en-v1.5**: Optimized for English retrieval
 - Size: 33M parameters (fast inference)
-- Performance: State-of-the-art on BEIR benchmark
 
 #### Why ChromaDB?
 
 - **Persistent storage**: Kept in the `chroma_data` Docker volume
-- **Metadata filtering**: Can filter by page/chapter
 - **Vector search**: default squared L2 distance (lower is closer)
 
 #### Why Gemini?
 
-- **Latest model**: gemini-2.5-flash (fast & accurate)
-- **Context window**: 1M tokens (handles large contexts)
-- **Citations**: Can reference page numbers
+- **gemini-2.5-flash**: fast, with a free tier
+- One model name to change in `.env` (`LLM_MODEL`)
 
 #### Chunk Size: 300 chars
 
-- Smaller chunks = better precision
-- Trade-off: More chunks to index
-- Overlap (50 chars) preserves context at boundaries
+Three sizes were measured. With 300 characters, the right chapter is most often in the first 5 passages. [Results](docs/evaluation.md)
 
-### Clustering Categories
+### Question Categories
 
 The 117 reference questions are labelled with 18 categories:
 
@@ -277,7 +252,7 @@ The 117 reference questions are labelled with 18 categories:
 17. Remote Administration
 18. User Assistance
 
-A reference question returns its own category. Any other question is assigned to one of 5 K-Means clusters and returns the most frequent category of that cluster.
+Any other question gets the category whose reference questions are closest on average. It is right for 57 % of the reference questions when each one is hidden in turn. The category is an indication and does not affect the answer.
 
 ---
 
@@ -287,62 +262,25 @@ A reference question returns its own category. Any other question is assigned to
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `SECRET_KEY` | JWT signing key | **Required** |
+| `SECRET_KEY` | JWT signing key, at least 32 characters | **Required** |
 | `ADMIN_EMAILS` | Accounts allowed on `/users/` and `/admin/reindex`, comma-separated | empty |
-| `DATABASE_URL` | PostgreSQL connection | `postgresql://user:password@db:5432/rag_db` |
+| `DATABASE_URL` | PostgreSQL connection | **Required** |
 | `GEMINI_API_KEY` | Google Gemini API key | **Required** |
 | `PDF_PATH` | Path to handbook PDF | `/app/data/raw/data.pdf` |
 | `CHROMA_PERSIST_DIR` | ChromaDB storage (Docker Compose uses `/app/chroma`) | `data/vector_db/chroma` |
 | `EMBEDDING_MODEL` | HuggingFace model | `BAAI/bge-small-en-v1.5` |
 | `CHUNK_SIZE` | PDF chunk size | `300` |
 | `CHUNK_OVERLAP` | Chunk overlap | `50` |
+| `N_RESULTS` | Passages sent to the LLM | `10` |
 
-### Example .env
-
-```env
-# Security
-SECRET_KEY=your-super-secret-key-change-this-in-production
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-
-# Database
-DATABASE_URL=postgresql://user:password@db:5432/rag_db
-POSTGRES_USER=user
-POSTGRES_PASSWORD=password
-POSTGRES_DB=rag_db
-
-# LLM
-GEMINI_API_KEY=AIzaSy...your-key-here
-
-# RAG
-PDF_PATH=/app/data/raw/data.pdf
-CHROMA_PERSIST_DIR=data/vector_db/chroma
-EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
-CHUNK_SIZE=300
-CHUNK_OVERLAP=50
-```
+See [.env.example](.env.example) for a complete file.
 
 ---
 
-## Performance Metrics
+## Performance
 
-Approximate values observed during development. Retrieval accuracy has not been measured yet.
-
-| Metric | Value |
-|--------|-------|
-| **Indexing time** | ~2 minutes (about 1,400 docs) |
-| **Query latency** | 2-4 seconds |
-| **Vector store size** | ~150 MB |
-
-### Latency Breakdown
-
-```
-Total: ~3s
-├─ Embedding generation: 0.1s
-├─ Vector search: 0.3s
-├─ LLM generation: 2.5s
-└─ Database write: 0.1s
-```
+- **Retrieval**: right chapter in the first 5 passages for 97 % of the test questions, in the first position for 57 %, measured with the MiniLM embeddings. [Method, results and limits](docs/evaluation.md)
+- **Latency**: each answer returns its own `latency_ms`. Most of the time is spent waiting for Gemini. No load test has been run.
 
 ---
 
@@ -370,7 +308,7 @@ uvicorn app.main:app --reload
 
 ```bash
 pip install -r requirements-dev.txt
-pytest tests
+pytest tests --cov=app
 ```
 
 ### Code Quality
@@ -379,7 +317,7 @@ pytest tests
 ruff check app tests
 ```
 
-The tests use a real ChromaDB in a temporary folder, SQLite, and fake embeddings and LLM answers. They need no API key and no network. GitHub Actions runs them on every pull request.
+28 tests cover 93 % of the code. They use a real ChromaDB in a temporary folder, SQLite, and fake embeddings and LLM answers. They need no API key and no network. GitHub Actions runs them on every pull request.
 
 ---
 
@@ -391,27 +329,29 @@ The tests use a real ChromaDB in a temporary folder, SQLite, and fake embeddings
 
 **Solution**:
 ```bash
-docker-compose exec app python -m app.scripts.init_vector_store
-docker-compose restart app
+docker compose exec app python -m app.scripts.init_vector_store
 ```
 
-### LLM Connection Error
+### "The answer could not be generated"
 
-**Symptom**: `404 models/gemini-2.5-flash is not found`
+Gemini refused the request or could not be reached. The logs give the type of error. Check `GEMINI_API_KEY`, the quota, and that `LLM_MODEL` still exists.
 
-**Solution**: Update model name in `.env`:
-```env
-LLM_MODEL=gemini-1.5-flash-latest
+### Poor Answers
+
+Change `N_RESULTS`, `CHUNK_SIZE` or `EMBEDDING_MODEL` in `.env`, index again, and compare the scores:
+
+```bash
+docker compose exec app python -m app.scripts.evaluate_retrieval
 ```
 
-### Poor Answer Quality
+---
 
-**Symptom**: Answers don't match questions
+## Limits
 
-**Solutions**:
-1. Increase `n_results` in `pipeline.py` (`query`): `n_results=50`
-2. Lower distance threshold: `threshold = 1.0`
-3. Reindex with smaller chunks: `CHUNK_SIZE=200`
+- The quality of the answers written by Gemini has not been measured, only the search.
+- The book is in English, and so are the answers.
+- There is no limit on login attempts or on the number of questions per user.
+- Changing the embedding model requires indexing again.
 
 ---
 
@@ -429,8 +369,8 @@ Located in `app/scripts/questions.py`:
 - **Title**: The IT Support Handbook
 - **Author**: Mike Halsey
 - **Publisher**: Apress (2019)
-- **Pages**: 300+
-- **Chunks**: 1,289 (300 chars each)
+- **Pages**: 199 in the PDF used here
+- **Chunks**: 1,288 (300 characters at most)
 
 ---
 
@@ -492,7 +432,7 @@ Execute RAG query (requires authentication)
   "question": "string",
   "answer": "string",
   "cluster": "string",
-  "latency_ms": "2.80s",
+  "latency_ms": 2801.4,
   "created_at": "09/02/2026 00:32:44"
 }
 ```
@@ -501,10 +441,10 @@ Execute RAG query (requires authentication)
 List accounts. Requires a token from an account listed in `ADMIN_EMAILS` (403 otherwise).
 
 #### POST /admin/reindex
-Rebuild the vector store from the PDF and the reference questions. Same access rule.
+Rebuild the vector store from the PDF. Same access rule.
 
-#### GET /admin/health
-Health check, no authentication
+#### GET /health
+State of the API, its database and its index. No authentication
 
 ---
 
@@ -530,17 +470,11 @@ Source material: "The IT Support Handbook" © Apress
 
 For issues or questions:
 - Open GitHub issue
-- Check logs: `docker-compose logs -f app`
+- Check logs: `docker compose logs -f app`
 - Review API docs: http://localhost:8000/docs
 
 ---
 
 ## Changelog
 
-### v1.0.0 (2026-02-09)
-- Initial release
-- RAG pipeline with Gemini
-- 117 questions + 1,289 PDF chunks
-- K-Means clustering
-- JWT authentication
-- Docker deployment
+See [CHANGELOG.md](CHANGELOG.md).
