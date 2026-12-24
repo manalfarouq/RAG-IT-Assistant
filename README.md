@@ -10,8 +10,8 @@ This system combines vector search, machine learning clustering, and large langu
 
 - **RAG Pipeline**: Semantic search + LLM generation for accurate answers
 - **117 Predefined Questions**: Covering all handbook chapters
-- **1,289 PDF Chunks**: Full book content indexed
-- **Automatic Clustering**: Questions categorized into 12 categories
+- **About 1,290 PDF Chunks**: Full book content indexed
+- **Automatic Clustering**: Questions categorized with K-Means, from 18 manually assigned categories
 - **REST API**: FastAPI with authentication
 - **Persistent Storage**: PostgreSQL + ChromaDB
 
@@ -70,7 +70,7 @@ This system combines vector search, machine learning clustering, and large langu
 
 ```bash
 # 1. Clone repository
-git clone <your-repo-url>
+git clone https://github.com/manalfarouq/RAG-IT-Assistant.git
 cd RAG-IT-Assistant
 
 # 2. Configure environment
@@ -84,7 +84,8 @@ docker-compose up -d
 docker-compose logs -f app
 
 # 5. Initialize vector store
-docker exec -it rag-it-assistant-app-1 python -m app.scripts.init_vector_store
+docker-compose exec app python -m app.scripts.init_vector_store
+docker-compose restart app
 
 # 6. Access API documentation
 # Open http://localhost:8000/docs
@@ -124,7 +125,7 @@ curl -X POST http://localhost:8000/auth/register \
 curl -X POST http://localhost:8000/auth/login \
   -H "Content-Type: application/json" \
   -d '{
-    "username": "user@example.com",
+    "email": "user@example.com",
     "password": "SecurePass123!"
   }'
 ```
@@ -182,6 +183,8 @@ RAG-IT-Assistant/
 │   ├── routes/               # API endpoints
 │   │   ├── register_router.py
 │   │   ├── login_router.py
+│   │   ├── getAllUsers_router.py  # Admin only
+│   │   ├── admin_router.py        # Admin only
 │   │   └── query_router.py
 │   ├── schemas/              # Pydantic models
 │   │   ├── auth_schema.py
@@ -202,9 +205,11 @@ RAG-IT-Assistant/
 │   │   └── data.pdf          # Source handbook
 │   └── vector_db/
 │       └── chroma/           # Persistent embeddings
+├── tests/                    # API, indexing and clustering tests
 ├── docker-compose.yml
 ├── Dockerfile
 ├── requirements.txt
+├── requirements-dev.txt
 ├── .env
 └── README.md
 ```
@@ -233,9 +238,9 @@ RAG-IT-Assistant/
 
 #### Why ChromaDB?
 
-- **Persistent storage**: Survives container restarts
+- **Persistent storage**: Kept in the `chroma_data` Docker volume
 - **Metadata filtering**: Can filter by page/chapter
-- **Cosine similarity**: Built-in for semantic search
+- **Vector search**: default squared L2 distance (lower is closer)
 
 #### Why Gemini?
 
@@ -251,7 +256,7 @@ RAG-IT-Assistant/
 
 ### Clustering Categories
 
-The system automatically categorizes questions into:
+The 117 reference questions are labelled with 18 categories:
 
 1. IT Fundamentals
 2. IT Systems
@@ -264,7 +269,15 @@ The system automatically categorizes questions into:
 9. Hardware & Peripherals
 10. Infrastructure & Environment
 11. Documentation
-12. Windows Tools
+12. Guides & Procedures
+13. Administrative Management
+14. Windows Tools
+15. Advanced Diagnostics
+16. Remote Support
+17. Remote Administration
+18. User Assistance
+
+A reference question returns its own category. Any other question is assigned to one of 5 K-Means clusters and returns the most frequent category of that cluster.
 
 ---
 
@@ -275,10 +288,11 @@ The system automatically categorizes questions into:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `SECRET_KEY` | JWT signing key | **Required** |
+| `ADMIN_EMAILS` | Accounts allowed on `/users/` and `/admin/reindex`, comma-separated | empty |
 | `DATABASE_URL` | PostgreSQL connection | `postgresql://user:password@db:5432/rag_db` |
 | `GEMINI_API_KEY` | Google Gemini API key | **Required** |
 | `PDF_PATH` | Path to handbook PDF | `/app/data/raw/data.pdf` |
-| `CHROMA_PERSIST_DIR` | ChromaDB storage | `/tmp/chroma` |
+| `CHROMA_PERSIST_DIR` | ChromaDB storage (Docker Compose uses `/app/chroma`) | `data/vector_db/chroma` |
 | `EMBEDDING_MODEL` | HuggingFace model | `BAAI/bge-small-en-v1.5` |
 | `CHUNK_SIZE` | PDF chunk size | `300` |
 | `CHUNK_OVERLAP` | Chunk overlap | `50` |
@@ -302,7 +316,7 @@ GEMINI_API_KEY=AIzaSy...your-key-here
 
 # RAG
 PDF_PATH=/app/data/raw/data.pdf
-CHROMA_PERSIST_DIR=/tmp/chroma
+CHROMA_PERSIST_DIR=data/vector_db/chroma
 EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
 CHUNK_SIZE=300
 CHUNK_OVERLAP=50
@@ -312,15 +326,13 @@ CHUNK_OVERLAP=50
 
 ## Performance Metrics
 
-Based on testing:
+Approximate values observed during development. Retrieval accuracy has not been measured yet.
 
 | Metric | Value |
 |--------|-------|
-| **Indexing time** | ~2 minutes (1406 docs) |
+| **Indexing time** | ~2 minutes (about 1,400 docs) |
 | **Query latency** | 2-4 seconds |
 | **Vector store size** | ~150 MB |
-| **Retrieval accuracy** | 95%+ (within top 5 results) |
-| **Context relevance** | High (distance threshold 1.2) |
 
 ### Latency Breakdown
 
@@ -350,38 +362,24 @@ pip install -r requirements.txt
 # 3. Start PostgreSQL locally
 # Adjust DATABASE_URL in .env
 
-# 4. Run migrations (if needed)
-# alembic upgrade head
-
-# 5. Start server
+# 4. Start server (tables are created on startup)
 uvicorn app.main:app --reload
 ```
 
 ### Running Tests
 
 ```bash
-# Unit tests
-pytest tests/
-
-# Integration tests
-pytest tests/integration/
-
-# Coverage report
-pytest --cov=app tests/
+pip install -r requirements-dev.txt
+pytest tests
 ```
 
 ### Code Quality
 
 ```bash
-# Linting
-pylint app/
-
-# Formatting
-black app/
-
-# Type checking
-mypy app/
+ruff check app tests
 ```
+
+The tests use a real ChromaDB in a temporary folder, SQLite, and fake embeddings and LLM answers. They need no API key and no network. GitHub Actions runs them on every pull request.
 
 ---
 
@@ -393,7 +391,7 @@ mypy app/
 
 **Solution**:
 ```bash
-docker exec -it rag-it-assistant-app-1 python -m app.scripts.init_vector_store
+docker-compose exec app python -m app.scripts.init_vector_store
 docker-compose restart app
 ```
 
@@ -411,8 +409,8 @@ LLM_MODEL=gemini-1.5-flash-latest
 **Symptom**: Answers don't match questions
 
 **Solutions**:
-1. Increase `n_results` in `pipeline.py` (line 20): `n_results=50`
-2. Lower distance threshold (line 38): `threshold = 1.0`
+1. Increase `n_results` in `pipeline.py` (`query`): `n_results=50`
+2. Lower distance threshold: `threshold = 1.0`
 3. Reindex with smaller chunks: `CHUNK_SIZE=200`
 
 ---
@@ -459,7 +457,7 @@ Get access token
 **Request**:
 ```json
 {
-  "username": "string",
+  "email": "string",
   "password": "string"
 }
 ```
@@ -499,16 +497,14 @@ Execute RAG query (requires authentication)
 }
 ```
 
-#### GET /query/health
-Health check
+#### GET /users/
+List accounts. Requires a token from an account listed in `ADMIN_EMAILS` (403 otherwise).
 
-**Response**:
-```json
-{
-  "status": "healthy",
-  "service": "RAG Query"
-}
-```
+#### POST /admin/reindex
+Rebuild the vector store from the PDF and the reference questions. Same access rule.
+
+#### GET /admin/health
+Health check, no authentication
 
 ---
 
