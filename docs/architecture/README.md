@@ -12,16 +12,16 @@ Purple outline: models and LLM. Blue: services. Green: data. Dashed: external.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="container-dark.svg">
-  <img src="container-light.svg" alt="The client sends a question and a token to the FastAPI service. The API embeds it with BGE in its own process, takes the ten closest passages from ChromaDB, asks Gemini over HTTPS and stores accounts and history in PostgreSQL.">
+  <img src="container-light.svg" alt="The client sends a question and a token to the FastAPI service. The API embeds it with MiniLM in its own process, takes the ten closest passages from ChromaDB, asks Gemini over HTTPS and stores accounts and history in PostgreSQL.">
 </picture>
 
-Embeddings run in the API process. Only the question and the passages found leave for Gemini.
+Embeddings are a component of the API, not a container: they run in its process. Only the question and the passages found leave for Gemini.
 
 ## Indexing and retrieval
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pipeline-dark.svg">
-  <img src="pipeline-light.svg" alt="Indexing: the PDF is split into passages, embedded with BGE and stored in ChromaDB. Query: the question is embedded and classified, ten passages are found, Gemini answers and the history is saved in PostgreSQL.">
+  <img src="pipeline-light.svg" alt="Indexing: the PDF is split into passages, embedded with MiniLM and stored in ChromaDB. Query: the question is embedded and classified, ten passages are found, Gemini answers and the history is saved in PostgreSQL.">
 </picture>
 
 Index before starting the API.
@@ -32,7 +32,7 @@ Index before starting the API.
 sequenceDiagram
     actor C as Client
     participant A as API
-    participant B as BGE (in process)
+    participant B as MiniLM (in process)
     participant V as ChromaDB
     participant G as Gemini
     participant D as PostgreSQL
@@ -63,6 +63,7 @@ sequenceDiagram
 
 - [Index only the handbook](../adr/0001-index-only-the-handbook.md)
 - [Classify questions by closest category](../adr/0002-classify-by-closest-category.md)
+- [MiniLM embeddings instead of BGE](../adr/0003-minilm-embeddings.md)
 
 ## Editing a diagram
 

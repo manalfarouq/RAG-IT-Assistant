@@ -11,6 +11,11 @@ Searching with each reference question while leaving it out, **5 of the 30 passa
 
 The search also returned 30 passages. The right chapter was always found within the first 10.
 
+## Alternatives
+
+- Keep the reference questions and filter them out of the results: same outcome, with one more rule to maintain.
+- Keep the distance threshold: its value has to be found again for each embedding model.
+
 ## Decision
 
 - Index only the handbook. The reference questions are still used to classify questions and to measure retrieval.

@@ -7,6 +7,8 @@
 
 Questions were grouped into 5 K-Means clusters, and each cluster was named after its most frequent category. With 18 categories, 13 of them could never be returned.
 
+## Alternatives
+
 Each reference question was classified in turn, using the other 116:
 
 | Method | Correct category |

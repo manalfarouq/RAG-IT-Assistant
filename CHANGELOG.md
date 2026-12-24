@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 (2026-12-24)
+
+### Changed
+
+- `all-MiniLM-L6-v2` replaces `bge-small-en-v1.5`: the right chapter comes first for 57 % of the test questions instead of 38 %. See [the decision](docs/adr/0003-minilm-embeddings.md). **Set `EMBEDDING_MODEL` in `.env`, then index again.**
+- Each embedding model has its own index, so two models can't be mixed.
+- Shorter README, with an animated diagram and charts. Details moved to `docs/usage.md`.
+
+### Added
+
+- A request that Gemini refuses for a moment is tried three times.
+- Measured results for Gemini's answers, in `docs/evaluation.md`.
+- Data card, issue and pull request templates, monthly update of GitHub actions.
+
 ## 1.2.0 (2026-12-24)
 
 ### Added

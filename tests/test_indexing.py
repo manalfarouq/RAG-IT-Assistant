@@ -46,6 +46,13 @@ def test_reindexing_updates_and_removes_old_documents():
     assert set(store.collection.get()["documents"]) == {"reset a password", "configure a printer"}
 
 
+def test_each_embedding_model_has_its_own_collection(monkeypatch):
+    """Changing the model must never search the vectors of the previous one."""
+    VectorStore().replace_documents(chunks("reset a password"))
+    monkeypatch.setattr(settings, "EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
+    assert VectorStore().collection.count() == 0
+
+
 def test_search_returns_the_closest_document_first():
     store = VectorStore()
     store.replace_documents(chunks("map a network drive", "reset a user password"))

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 378" role="img" aria-label="Which embedding model finds the right chapter?"><style>text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#F0F3F8}.d{fill:#A9B4C4}</style>
+<text x="0" y="22" font-size="19" font-weight="600">Which embedding model finds the right chapter?</text><text class="d" x="0" y="45" font-size="15">Share of the 117 reference questions whose chapter appears in the first passages</text>
+<rect x="0" y="62" width="12" height="12" rx="3" fill="#60A5FA"/><text x="19" y="73" font-size="14">all-MiniLM-L6-v2 (default)</text>
+<rect x="237.6" y="62" width="12" height="12" rx="3" fill="#7C8798"/><text x="256.6" y="73" font-size="14">bge-small-en-v1.5</text>
+<text class="d" x="138" y="117" text-anchor="end" font-size="15">first passage</text>
+<path d="M150 90h408.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-408.7z" fill="#60A5FA"/><text x="571.7" y="104" font-size="15" font-weight="600">57 %</text>
+<path d="M150 114h268.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-268.2z" fill="#7C8798"/><text x="431.2" y="128" font-size="15" font-weight="400">37.6 %</text>
+<text class="d" x="138" y="181" text-anchor="end" font-size="15">first 3</text>
+<path d="M150 154h654.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-654.8z" fill="#60A5FA"/><text x="817.8" y="168" font-size="15" font-weight="600">91 %</text>
+<path d="M150 178h633.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-633.1z" fill="#7C8798"/><text x="796.1" y="192" font-size="15" font-weight="400">88 %</text>
+<text class="d" x="138" y="245" text-anchor="end" font-size="15">first 5</text>
+<path d="M150 218h698.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-698.3z" fill="#60A5FA"/><text x="861.3" y="232" font-size="15" font-weight="600">97 %</text>
+<path d="M150 242h664.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-664.3z" fill="#7C8798"/><text x="827.3" y="256" font-size="15" font-weight="400">92.3 %</text>
+<text class="d" x="138" y="309" text-anchor="end" font-size="15">first 10</text>
+<path d="M150 282h720.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-720.0z" fill="#60A5FA"/><text x="883.0" y="296" font-size="15" font-weight="600">100 %</text>
+<path d="M150 306h695.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-695.4z" fill="#7C8798"/><text x="858.4" y="320" font-size="15" font-weight="400">96.6 %</text>
+<path d="M150 84V334" stroke="#3D4656"/>
+<text class="d" x="0" y="370" font-size="14">1,288 passages of 300 characters. Measured on 24 December 2026.</text>
+</svg>

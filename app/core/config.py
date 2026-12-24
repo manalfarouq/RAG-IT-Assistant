@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # Retrieval
     PDF_PATH: str = "/app/data/raw/data.pdf"
     CHROMA_PERSIST_DIR: str = "data/vector_db/chroma"
-    EMBEDDING_MODEL: str = "BAAI/bge-small-en-v1.5"
+    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     CHUNK_SIZE: int = 300
     CHUNK_OVERLAP: int = 50
     N_RESULTS: int = Field(default=10, ge=1, le=50)

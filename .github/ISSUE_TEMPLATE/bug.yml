@@ -1,0 +1,22 @@
+name: Bug
+description: "Something does not work as expected"
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happens, and what did you expect?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      description: "Commands, file or request. Remove secrets and personal data."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Version and environment"
+      placeholder: "Project version, system, Docker or not"

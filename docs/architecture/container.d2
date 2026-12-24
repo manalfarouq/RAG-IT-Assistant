@@ -13,7 +13,7 @@ system: "RAG IT Assistant  [System]" {
     class: [bloc; service]
     icon: ./icons/fastapi.svg
   }
-  bge: "Embeddings\n[BGE, sentence-transformers]\nrun in the API process" {
+  emb: "Embeddings\n[Component of the API]\nMiniLM, in memory" {
     class: [bloc; llm]
     width: 310
     icon: ./icons/brain.svg
@@ -30,6 +30,6 @@ system: "RAG IT Assistant  [System]" {
 
 u -> system.api: "JSON + JWT / HTTP" {class: lien}
 g <-> system.api: "HTTPS" {class: lien}
-system.api -> system.bge: "in memory" {class: lien}
+system.api -> system.emb: "in memory" {class: lien}
 system.api -> system.c: "top 10" {class: lien}
 system.api -> system.db: "SQL" {class: lien}
