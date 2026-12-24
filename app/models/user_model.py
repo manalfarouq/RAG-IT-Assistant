@@ -1,11 +1,12 @@
 """
 Modèles SQLAlchemy pour PostgreSQL
 """
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Boolean, Column, DateTime, Integer, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from ..db.database import Base
+
 
 class User(Base):
     """Table des utilisateurs"""

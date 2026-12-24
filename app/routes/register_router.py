@@ -1,14 +1,13 @@
 """
 Route d'inscription
 """
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from ..db.database import get_db
 from ..auth.token_auth import create_user, get_user_by_email
+from ..db.database import get_db
 from ..schemas.auth_schema import RegisterRequest
 from ..schemas.user_schema import UserResponse
-
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
