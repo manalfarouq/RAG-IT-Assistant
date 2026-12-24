@@ -29,4 +29,17 @@ Hit@5 = 97 % means that for 97 % of the questions, at least one of the first 5 p
 - **Measured with `all-MiniLM-L6-v2`**, not with the default `BAAI/bge-small-en-v1.5`, which could not be downloaded where the test was run. Run the command above to measure the default model.
 - The questions are close to the chapter titles, and chapter names appear at the top of the pages. Real questions are harder.
 - The right chapter is not always the right passage.
-- The answers written by Gemini have not been evaluated.
+- The right passage does not guarantee a right answer: see below.
+
+## Answers
+
+`python -m app.scripts.evaluate_answers 36` asks Gemini 36 reference questions, then 5 questions that the handbook does not cover. It needs a real `GEMINI_API_KEY` and takes about 5 minutes. It counts:
+
+- answers that cite a page (`cites_a_page`);
+- answers whose cited pages were all in the passages sent (`only_real_pages`): a page from nowhere is an invention;
+- answers that cite the right chapter (`right_chapter`);
+- questions outside the handbook that are refused (`out_of_scope_refused`).
+
+These checks do not read the sentences. Whether an answer is right still needs a person.
+
+**Not measured yet**: no result is published until the command has been run with a real key.

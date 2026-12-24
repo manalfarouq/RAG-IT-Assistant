@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+### Added
+
+- MIT licence, contributing and security guides.
+- Checks on Gemini's answers: `python -m app.scripts.evaluate_answers`.
+- Architecture diagrams (D2 and Mermaid) and measured latency.
+- CI starts the real Docker stack, indexes a document and asks a question.
+
+### Fixed
+
+- Indexing while the API was running could make every question fail (error 500). The documentation now indexes before starting the API.
+
 ## 1.1.0 (2026-12-24)
 
 ### Changed

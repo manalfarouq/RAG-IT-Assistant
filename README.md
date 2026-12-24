@@ -20,16 +20,12 @@ Ask an IT support question. The API searches the handbook, sends the closest pas
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    U[Client] -->|question and token| A[FastAPI]
-    A --> C[Category<br/>closest reference questions]
-    A --> S[(ChromaDB<br/>1,288 passages)]
-    S -->|10 closest passages| G[Gemini 2.5 Flash]
-    G -->|answer with pages| A
-    A <--> P[(PostgreSQL<br/>accounts and history)]
-    PDF[Handbook PDF] -->|indexing command| S
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/container-dark.svg">
+  <img src="docs/architecture/container-light.svg" alt="The client sends a question and a token to the FastAPI service. The API embeds it with BGE in its own process, takes the ten closest passages from ChromaDB, asks Gemini over HTTPS and stores accounts and history in PostgreSQL.">
+</picture>
+
+[All views](docs/architecture/README.md): containers, indexing and retrieval, sequence of one question.
 
 Main decisions are explained in [docs/adr](docs/adr).
 
@@ -67,20 +63,17 @@ cp .env.example .env
 
 # Put your copy of the handbook in data/raw/data.pdf (it is not in this repository)
 
-# 3. Start services
-docker compose up -d
+# 3. Index the handbook, before starting the API
+docker compose run --rm app python -m app.scripts.init_vector_store
 
-# 4. Wait for services to be ready (check logs)
-docker compose logs -f app
+# 4. Start the API and wait until it is ready
+docker compose up -d --wait
 
-# 5. Initialize vector store
-docker compose exec app python -m app.scripts.init_vector_store
-
-# 6. Access API documentation
+# 5. Access API documentation
 # Open http://localhost:8000/docs
 ```
 
-The last command of step 5 prints `Indexed 1288 chunks`.
+Step 3 prints `Indexed 1288 chunks`. To index again while the API is running, use `POST /admin/reindex`: ChromaDB does not support two programs writing to the same folder.
 
 ---
 
@@ -171,6 +164,7 @@ RAG-IT-Assistant/
 │   ├── scripts/
 │   │   ├── init_vector_store.py  # Indexing script
 │   │   ├── evaluate_retrieval.py # Retrieval score
+│   │   ├── evaluate_answers.py   # Checks on Gemini's answers
 │   │   └── questions.py          # 117 predefined questions
 │   ├── services/             # Core services
 │   │   ├── classifier.py     # Question categories
@@ -280,7 +274,8 @@ See [.env.example](.env.example) for a complete file.
 ## Performance
 
 - **Retrieval**: right chapter in the first 5 passages for 97 % of the test questions, in the first position for 57 %, measured with the MiniLM embeddings. [Method, results and limits](docs/evaluation.md)
-- **Latency**: each answer returns its own `latency_ms`. Most of the time is spent waiting for Gemini. No load test has been run.
+- **Latency before Gemini**: median 17 ms, p95 28 ms to embed, classify and search 1,288 passages, over the 117 test questions, on CPU only (4 cores, 2.1 GHz). Measured with an untrained model of the same size as `bge-small-en-v1.5`, which could not be downloaded where the test was run: the computing time is about the same, not the quality of the results.
+- **Total latency**: each answer returns its own `latency_ms`, which adds the wait for Gemini. That wait was not measured, and no load test has been run.
 
 ---
 
@@ -317,7 +312,7 @@ pytest tests --cov=app
 ruff check app tests
 ```
 
-28 tests cover 93 % of the code. They use a real ChromaDB in a temporary folder, SQLite, and fake embeddings and LLM answers. They need no API key and no network. GitHub Actions runs them on every pull request.
+34 tests cover 94 % of the code. They use a real ChromaDB in a temporary folder, SQLite, and fake embeddings and LLM answers. They need no API key and no network. On every pull request, GitHub Actions runs them, then starts the real Docker stack and asks it a question.
 
 ---
 
@@ -329,7 +324,9 @@ ruff check app tests
 
 **Solution**:
 ```bash
-docker compose exec app python -m app.scripts.init_vector_store
+docker compose stop app
+docker compose run --rm app python -m app.scripts.init_vector_store
+docker compose up -d --wait
 ```
 
 ### "The answer could not be generated"
@@ -348,7 +345,7 @@ docker compose exec app python -m app.scripts.evaluate_retrieval
 
 ## Limits
 
-- The quality of the answers written by Gemini has not been measured, only the search.
+- The search is measured. The answers written by Gemini only have [automatic checks](docs/evaluation.md#answers), to run with your own key.
 - The book is in English, and so are the answers.
 - There is no limit on login attempts or on the number of questions per user.
 - Changing the embedding model requires indexing again.
@@ -450,19 +447,15 @@ State of the API, its database and its index. No authentication
 
 ## License
 
-Educational project - not for commercial use.
+Code: [MIT](LICENSE).
 
-Source material: "The IT Support Handbook" © Apress
+The handbook is not covered by this licence and is not in this repository: "The IT Support Handbook" © Apress.
 
 ---
 
 ## Contributing
 
-1. Fork the repository
-2. Create feature branch: `git checkout -b feature/my-feature`
-3. Commit changes: `git commit -am 'Add feature'`
-4. Push branch: `git push origin feature/my-feature`
-5. Submit pull request
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ---
 

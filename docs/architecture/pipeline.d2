@@ -1,0 +1,51 @@
+# Indexing runs once, retrieval runs for each question
+ix: "Indexing: writes the ChromaDB collection" {
+  class: zone
+  pdf: "Handbook\n[PDF]\ndata/raw/data.pdf" {
+    class: [bloc; donnees]
+    icon: ./icons/file-text.svg
+  }
+  sp: "Split\n[LangChain]\npassages with page number" {
+    class: [bloc; service]
+    icon: ./icons/scissors.svg
+  }
+  e1: "Embed\n[BGE]\none vector per passage" {
+    class: [bloc; llm]
+    icon: ./icons/brain.svg
+  }
+  st: "Store\n[ChromaDB]\n1,288 passages" {
+    class: [bloc; donnees]
+    icon: ./icons/database.svg
+  }
+}
+q: "POST /query/: reads the ChromaDB collection" {
+  class: zone
+  qu: "Question\n[JWT checked]\nfrom the client" {
+    class: [bloc; service]
+    icon: ./icons/user.svg
+  }
+  e2: "Embed and classify\n[BGE]\ncategory of the question" {
+    class: [bloc; llm]
+    icon: ./icons/brain.svg
+  }
+  s: "Search\n[ChromaDB]\n10 closest passages" {
+    class: [bloc; service]
+    icon: ./icons/search.svg
+  }
+  a: "Answer\n[Gemini 2.5 Flash]\npassages as fallback" {
+    class: [bloc; llm]
+    icon: ./icons/googlegemini.svg
+  }
+  h: "History\n[PostgreSQL]\nquestion, answer, latency" {
+    class: [bloc; donnees]
+    icon: ./icons/postgresql.svg
+  }
+}
+
+ix.pdf -> ix.sp: "pages" {class: lien}
+ix.sp -> ix.e1: "text" {class: lien}
+ix.e1 -> ix.st: "vectors" {class: lien}
+q.qu -> q.e2: "text" {class: lien}
+q.e2 -> q.s: "vector" {class: lien}
+q.s -> q.a: "passages with pages" {class: lien}
+q.a -> q.h: "SQL" {class: lien}
