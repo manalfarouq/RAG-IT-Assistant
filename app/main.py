@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title=settings.PROJECT_NAME, version="1.1.0", lifespan=lifespan)
+app = FastAPI(title=settings.PROJECT_NAME, version="1.2.0", lifespan=lifespan)
 
 
 @app.middleware("http")
