@@ -3,15 +3,15 @@ services:
     image: postgres:15
     restart: always
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-      POSTGRES_DB: ${POSTGRES_DB:-rag_db}
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data  
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-rag_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?set it in .env} -d ${POSTGRES_DB:?set it in .env}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -27,17 +27,17 @@ services:
     env_file:
       - .env
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:-password}@db:5432/${POSTGRES_DB:-rag_db}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@db:5432/${POSTGRES_DB:?set it in .env}
       - CHROMA_PERSIST_DIR=/app/chroma
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ./data:/app/data
-      - ./app:/app/app
+      - ./data/raw:/app/data/raw:ro
       - chroma_data:/app/chroma
+      - model_cache:/home/api/.cache
 
 volumes:
+  model_cache:
   postgres_data:
   chroma_data:
