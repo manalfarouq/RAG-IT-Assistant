@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
+from functools import lru_cache
 import time
 
 from ..db.database import get_db
@@ -12,15 +13,19 @@ from ..rag.pipeline import RAGPipeline
 
 router = APIRouter(prefix="/query", tags=["RAG Query"])
 
-# Singleton pipeline instance
-rag_pipeline = RAGPipeline()
+
+@lru_cache
+def get_pipeline() -> RAGPipeline:
+    """Shared pipeline, created on first use rather than at import time."""
+    return RAGPipeline()
 
 
 @router.post("/", response_model=QueryResponse)
 def query_rag(
     request: QueryRequest,
     db: Session = Depends(get_db),
-    current_user_id: int = Depends(get_current_user)
+    current_user_id: int = Depends(get_current_user),
+    rag_pipeline: RAGPipeline = Depends(get_pipeline)
 ):
     """
     Execute a RAG query.

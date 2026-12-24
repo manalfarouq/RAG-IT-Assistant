@@ -2,13 +2,7 @@
 from app.services.vector_store import VectorStore
 from app.scripts.questions import questions_data
 from app.services.document_loader import load_and_split_pdf
-
-
-class DummyDoc:
-    """Simple document wrapper for questions"""
-    def __init__(self, text, metadata=None):
-        self.page_content = text
-        self.metadata = metadata or {}
+from langchain_core.documents import Document
 
 
 def main():
@@ -21,9 +15,9 @@ def main():
     # Add predefined questions
     print(f"Adding {len(questions_data)} questions...")
     for q in questions_data:
-        documents_to_index.append(DummyDoc(
-            q["question"], 
-            {"category": q["category"], "source": "predefined"}
+        documents_to_index.append(Document(
+            page_content=q["question"],
+            metadata={"category": q["category"], "source": "predefined"}
         ))
 
     # Add PDF chunks
@@ -42,7 +36,7 @@ def main():
 
     # Index documents
     print(f"Indexing {len(documents_to_index)} documents...")
-    vector_store.add_documents(documents_to_index)
+    vector_store.replace_documents(documents_to_index)
 
     print(f"Successfully indexed {len(documents_to_index)} documents")
     
@@ -53,5 +47,5 @@ def main():
         print(f"  {i}. [Distance: {r['distance']:.3f}] {r['document'][:80]}...")
 
 
-# if __name__ == "__main__":
-#     main()
+if __name__ == "__main__":
+    main()

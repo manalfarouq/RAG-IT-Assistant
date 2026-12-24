@@ -1,0 +1,3 @@
+# Erreurs réelles seulement : le style sera traité dans la revue de code.
+[lint]
+select = ["E4", "E7", "E9", "F"]

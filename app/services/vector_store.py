@@ -6,7 +6,6 @@ import logging
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
-from langchain_core.documents import Document
 
 from ..core.config import settings
 from ..services.embeddings import embed_text, embed_texts
@@ -30,27 +29,28 @@ class VectorStore:
         
         logger.info(f"📊 Collection chargée avec {self.collection.count()} documents")
 
-    def add_documents(self, documents):
-        # Récupérer le nombre actuel de documents pour générer des IDs uniques
-        current_count = self.collection.count()
-        logger.info(f"📊 Documents actuels dans la collection : {current_count}")
-        
+    def replace_documents(self, documents):
+        """
+        Indexe les documents et retire ceux d'une indexation précédente.
+
+        Les identifiants dépendent de la position : relancer l'indexation met
+        la collection à jour au lieu d'ajouter des doublons.
+        """
+        ids = [f"doc_{i}" for i in range(len(documents))]
         texts = [doc.page_content for doc in documents]
-        metadatas = [doc.metadata for doc in documents]
-        ids = [f"doc_{current_count + i}" for i in range(len(documents))]
 
-        embeddings = embed_texts(texts)
-
-        self.collection.add(
-            embeddings=embeddings,
+        self.collection.upsert(
+            ids=ids,
+            embeddings=embed_texts(texts),
             documents=texts,
-            metadatas=metadatas,
-            ids=ids
+            metadatas=[doc.metadata for doc in documents]
         )
-        
-        # Vérifier que l'ajout a fonctionné
-        new_count = self.collection.count()
-        logger.info(f"✅ Documents après ajout : {new_count} (ajoutés : {new_count - current_count})")
+
+        stale_ids = sorted(set(self.collection.get(include=[])["ids"]) - set(ids))
+        if stale_ids:
+            self.collection.delete(ids=stale_ids)
+
+        logger.info(f"✅ Collection : {self.collection.count()} documents")
 
     def search(self, query, n_results=3):
         logger.info(f"🔍 Searching for: {query}")

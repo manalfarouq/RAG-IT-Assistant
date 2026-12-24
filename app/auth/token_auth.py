@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from ..core.config import settings
+from ..db.database import get_db
 from ..models.user_model import User
 
 security = HTTPBearer()
@@ -75,3 +76,14 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     """Récupère l'utilisateur actuel depuis le token"""
     token_data = verify_token(credentials.credentials)
     return token_data["user_id"]
+
+
+def require_admin(
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> User:
+    """Réserve une route aux comptes listés dans ADMIN_EMAILS"""
+    user = db.get(User, user_id)
+    if user is None or not user.is_active or user.email.lower() not in settings.admin_emails:
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs")
+    return user
