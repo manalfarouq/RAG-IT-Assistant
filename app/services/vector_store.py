@@ -1,5 +1,6 @@
 """Vector store on ChromaDB"""
 import logging
+import re
 from pathlib import Path
 
 import chromadb
@@ -12,6 +13,12 @@ from .embeddings import embed_text, embed_texts
 logger = logging.getLogger(__name__)
 
 
+def collection_name() -> str:
+    """One collection per embedding model: vectors of two models can't be compared."""
+    model = settings.EMBEDDING_MODEL.rstrip("/").split("/")[-1]
+    return "it_support_docs_" + re.sub(r"[^a-zA-Z0-9_-]", "-", model)
+
+
 class VectorStore:
     def __init__(self):
         path = Path(settings.CHROMA_PERSIST_DIR)
@@ -19,7 +26,7 @@ class VectorStore:
         client = chromadb.PersistentClient(
             path=str(path), settings=ChromaSettings(anonymized_telemetry=False)
         )
-        self.collection = client.get_or_create_collection(name="it_support_docs")
+        self.collection = client.get_or_create_collection(name=collection_name())
         logger.info("Collection loaded with %s documents", self.collection.count())
 
     def replace_documents(self, chunks: list[Chunk]) -> None:

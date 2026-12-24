@@ -31,7 +31,11 @@ Answer in English:"""
 
 @lru_cache
 def _client() -> genai.Client:
-    return genai.Client(api_key=settings.GEMINI_API_KEY)
+    # Gemini sometimes answers 503 for a few seconds: try three times before giving up
+    retry = types.HttpRetryOptions(attempts=3, initial_delay=1, max_delay=5)
+    return genai.Client(
+        api_key=settings.GEMINI_API_KEY, http_options=types.HttpOptions(retry_options=retry)
+    )
 
 
 def generate_answer(question: str, context: str) -> str:
