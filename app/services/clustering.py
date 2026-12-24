@@ -75,9 +75,6 @@ class ClusteringService:
         embedding = np.array([embed_text(question)])
         cluster_id = self.kmeans.predict(embedding)[0]
         
-        # Update model incrementally
-        self.kmeans.partial_fit(embedding)
-        
         # Find category
         return self._find_category_for_cluster(cluster_id)
     
