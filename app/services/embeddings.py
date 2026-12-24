@@ -1,8 +1,13 @@
 """Text embedding generation"""
-from sentence_transformers import SentenceTransformer
+from __future__ import annotations
+
 import os
+from typing import TYPE_CHECKING
 
 from ..core.config import settings
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 # Global model instance
 _model = None
@@ -17,6 +22,9 @@ def get_model() -> SentenceTransformer:
     """
     global _model
     if _model is None:
+        # Import here: loading torch takes several seconds
+        from sentence_transformers import SentenceTransformer
+
         # Set HuggingFace token if available
         if settings.HF_TOKEN:
             os.environ['HUGGINGFACE_HUB_TOKEN'] = settings.HF_TOKEN
