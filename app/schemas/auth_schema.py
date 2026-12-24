@@ -1,36 +1,24 @@
-"""
-Schemas pour l'authentification et les utilisateurs
-"""
-from datetime import datetime
-from pydantic import BaseModel, EmailStr
+"""Login and registration"""
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
-# Authentication
 class LoginRequest(BaseModel):
-    """Login"""
     email: EmailStr
     password: str
 
 
 class RegisterRequest(BaseModel):
-    """Inscription"""
     email: EmailStr
-    password: str
+    password: str = Field(min_length=8)
+
+    @field_validator("password")
+    @classmethod
+    def fits_in_bcrypt(cls, value: str) -> str:
+        if len(value.encode()) > 72:
+            raise ValueError("72 bytes at most")
+        return value
 
 
 class Token(BaseModel):
-    """Réponse token"""
     access_token: str
     token_type: str = "bearer"
-
-
-# User
-class UserResponse(BaseModel):
-    """Réponse utilisateur"""
-    id: int
-    email: EmailStr
-    is_active: bool
-    created_at: datetime
-    
-    class Config:
-        from_attributes = True
