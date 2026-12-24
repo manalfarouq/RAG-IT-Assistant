@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- The container could not download the embedding model: its cache folder belonged to root.
+
 - Indexing while the API was running could make every question fail (error 500). The documentation now indexes before starting the API.
 
 ## 1.1.0 (2026-12-24)
