@@ -1,0 +1,35 @@
+# C4, level 2: containers and how they talk to each other
+u: "Client\n[Person or app]\nasks a question" {
+  class: [bloc; service]
+  icon: ./icons/user.svg
+}
+g: "Gemini 2.5 Flash\n[External: Google]\nwrites the answer" {
+  class: [bloc; llm; externe]
+  icon: ./icons/googlegemini.svg
+}
+system: "RAG IT Assistant  [System]" {
+  class: zone
+  api: "API\n[Python, FastAPI]  :8000\naccounts, retrieval, limits" {
+    class: [bloc; service]
+    icon: ./icons/fastapi.svg
+  }
+  bge: "Embeddings\n[BGE, sentence-transformers]\nrun in the API process" {
+    class: [bloc; llm]
+    width: 310
+    icon: ./icons/brain.svg
+  }
+  c: "Vector store\n[ChromaDB, Docker volume]\nhandbook passages" {
+    class: [bloc; donnees]
+    icon: ./icons/database.svg
+  }
+  db: "Database\n[PostgreSQL 15]\naccounts and history" {
+    class: [bloc; donnees]
+    icon: ./icons/postgresql.svg
+  }
+}
+
+u -> system.api: "JSON + JWT / HTTP" {class: lien}
+g <-> system.api: "HTTPS" {class: lien}
+system.api -> system.bge: "in memory" {class: lien}
+system.api -> system.c: "top 10" {class: lien}
+system.api -> system.db: "SQL" {class: lien}

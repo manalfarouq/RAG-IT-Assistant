@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 
 # Folders the API writes to: the index, and the downloaded embedding model
-RUN useradd --create-home api && mkdir -p chroma && chown api chroma
+RUN useradd --create-home api && mkdir -p chroma /home/api/.cache && chown api chroma /home/api/.cache
 USER api
 
 EXPOSE 8000

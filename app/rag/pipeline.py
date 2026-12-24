@@ -11,6 +11,13 @@ logger = logging.getLogger(__name__)
 NOTHING_FOUND = "I couldn't find relevant information. The handbook may not be indexed yet."
 
 
+def format_context(results: list[dict]) -> str:
+    """Passages sent to the LLM, each with its page."""
+    return "\n\n---\n\n".join(
+        f"[Page {r['metadata'].get('page_number', 'N/A')}]\n{r['document']}" for r in results
+    )
+
+
 class RAGPipeline:
     def __init__(self):
         self.vector_store = VectorStore()
@@ -25,7 +32,4 @@ class RAGPipeline:
             return NOTHING_FOUND, category
 
         logger.info("best_distance=%.3f passages=%s", results[0]["distance"], len(results))
-        context = "\n\n---\n\n".join(
-            f"[Page {r['metadata'].get('page_number', 'N/A')}]\n{r['document']}" for r in results
-        )
-        return generate_answer(question, context), category
+        return generate_answer(question, format_context(results)), category

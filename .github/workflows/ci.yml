@@ -24,3 +24,54 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests
       - run: pytest tests --cov=app --cov-fail-under=85
+
+  docker:
+    # Real image, PostgreSQL, ChromaDB and embedding model. Gemini has no key here, so the
+    # API answers with the passages it found.
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space for PyTorch
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+
+      - name: Create .env and a two-page handbook
+        run: |
+          sed "s/^SECRET_KEY=.*/SECRET_KEY=$(openssl rand -hex 32)/" .env.example > .env
+          pip install reportlab==4.4.4
+          mkdir -p data/raw
+          python - <<'PDF'
+          from reportlab.pdfgen import canvas
+          pdf = canvas.Canvas("data/raw/data.pdf")
+          for line in ("Steps Recorder saves the actions of a user with annotated screenshots.",
+                       "A static IP address helps to find a printer on the network."):
+              pdf.drawString(72, 720, line)
+              pdf.showPage()
+          pdf.save()
+          PDF
+
+      - name: Build and index the handbook
+        run: |
+          docker compose build
+          docker compose run --rm app python -m app.scripts.init_vector_store | tee index.log
+          grep "Indexed 2 chunks" index.log
+
+      - name: Start the whole stack
+        run: docker compose up --wait --wait-timeout 300
+
+      - name: Ask a question
+        run: |
+          api=http://localhost:8000
+          account='{"email": "ci@example.com", "password": "ci-password-123"}'
+          json="Content-Type: application/json"
+          curl --fail --silent -H "$json" -d "$account" "$api/auth/register"
+          token=$(curl --fail --silent -H "$json" -d "$account" "$api/auth/login" | jq -r .access_token)
+          curl --fail --silent -H "$json" -H "Authorization: Bearer $token" \
+            -d '{"question": "Which tool records what a user does?"}' "$api/query/" | tee answer.json
+          jq -r .answer answer.json | grep -A1 "Page 1" | grep "Steps Recorder"
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
