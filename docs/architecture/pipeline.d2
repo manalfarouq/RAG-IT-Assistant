@@ -9,7 +9,7 @@ ix: "Indexing: writes the ChromaDB collection" {
     class: [bloc; service]
     icon: ./icons/scissors.svg
   }
-  e1: "Embed\n[BGE]\none vector per passage" {
+  e1: "Embed\n[MiniLM]\none vector per passage" {
     class: [bloc; llm]
     icon: ./icons/brain.svg
   }
@@ -24,7 +24,7 @@ q: "POST /query/: reads the ChromaDB collection" {
     class: [bloc; service]
     icon: ./icons/user.svg
   }
-  e2: "Embed and classify\n[BGE]\ncategory of the question" {
+  e2: "Embed and classify\n[MiniLM]\ncategory of the question" {
     class: [bloc; llm]
     icon: ./icons/brain.svg
   }
